@@ -9,7 +9,7 @@ on:
     inputs:
       version:
         description: Enclave version (a folder under enclave/)
-        default: v14
+        default: v15
       pcr0:
         description: The PCR0 the build must match (blank takes the version's published PCR0 from PCR0S)
         default: ""

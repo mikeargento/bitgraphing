@@ -1,0 +1,137 @@
+# Copyright (c) Argento Computing Inc. All rights reserved. See LICENSE.
+# Nitro Enclave Docker image — builds the EIF via nitro-cli
+#
+# REPRODUCIBLE BUILD: every input below is pinned so two people building from
+# identical source re-derive the identical PCR0. Do NOT build this with a plain
+# `docker build` if you care about reproducibility — use the kaniko-based
+# pipeline in reproducible-build/build-eif.sh, which canonicalizes layer
+# timestamps (`--reproducible`) and runs a pinned nitro-cli. See
+# reproducible-build/PINS.md for the meaning of every digest/version here and
+# reproducible-build/README.md for the "rebuild it yourself, trust no one" walkthrough.
+#
+# Manual (NON-reproducible) usage, for development only:
+#   docker build -f Dockerfile.enclave -t bitgraph-enclave ../../
+#   nitro-cli build-enclave --docker-uri bitgraph-enclave --output-file enclave.eif
+
+# node:20-alpine — pinned by index digest (Alpine 3.23.4). See PINS.md.
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS builder
+
+# Install gcc for nsm_ioctl C helper (compiled at build time, not JIT).
+# Pinned package versions (Alpine 3.23.4 main/community). See PINS.md.
+# `apk add` writes timestamped lines to /var/log/apk.log; remove it in the same
+# layer so the image content is byte-identical across builds (deterministic PCR0).
+RUN apk add --no-cache \
+      gcc=15.2.0-r2 \
+      musl=1.2.5-r24 \
+      musl-dev=1.2.5-r24 \
+    && rm -f /var/log/apk.log
+
+WORKDIR /build
+
+# Copy the monorepo root (bitgraph core library).
+# tsconfig.build.json is required: the tsc step below builds with it, not with
+# the default config. Omitting it fails with TS5058 rather than falling back.
+COPY package.json package-lock.json tsconfig.json tsconfig.build.json ./
+COPY src/ ./src/
+
+# Copy the verifier workspace (@mikeargento/bitgraph-verify). The core library
+# re-exports the read side from it, so it must be present for npm ci (workspace
+# link) and for the core tsc build.
+COPY packages/verify/ ./packages/verify/
+
+# Copy adapter-nitro
+COPY packages/adapter-nitro/ ./packages/adapter-nitro/
+
+# Copy stub package. The enclave/parent never import it (it is mock-only), but
+# commit-service/package.json links it via `file:../../packages/stub`, so it must
+# be present for `npm ci` to resolve the lockfile. It is not copied into the
+# production stage, so it does not affect the measured image.
+COPY packages/stub/ ./packages/stub/
+
+# Copy commit-service (exclude mock sources — they depend on @bitgraph/stub
+# which is a dev/test package not needed inside the enclave)
+COPY server/commit-service/package.json server/commit-service/package-lock.json server/commit-service/tsconfig.json ./server/commit-service/
+COPY server/commit-service/src/enclave/ ./server/commit-service/src/enclave/
+COPY server/commit-service/src/parent/ ./server/commit-service/src/parent/
+
+# Install and build core library.
+# npm ci is lockfile-driven and integrity-hash verified, so it is deterministic;
+# --ignore-scripts blocks arbitrary lifecycle code (a non-determinism + supply-chain risk).
+RUN npm ci --ignore-scripts
+# Build the verifier workspace first — the core library imports its dist.
+RUN npx tsc -p packages/verify
+# tsconfig.build.json, NOT the default tsconfig.json. The default includes
+# src/__tests__, several of which import @mikeargento/bitgraph-audit — a package
+# this build context deliberately does not copy, so tsc exits 2 and the EIF
+# build fails. That broke the reproducible build silently from 2026-07-10 until
+# 2026-07-29. It also kept compiled test code out of dist/, which this stage
+# copies into the measured image: tests have no business inside PCR0.
+RUN npx tsc -p tsconfig.build.json
+
+# Build adapter-nitro
+WORKDIR /build/packages/adapter-nitro
+RUN npm ci --ignore-scripts
+RUN npx tsc
+
+# Build commit-service (only enclave + parent, no mock/)
+WORKDIR /build/server/commit-service
+# sharp was removed from the enclave on 2026-07-29 along with the convertBW
+# transform endpoint it existed for. The enclave now decodes nothing: it
+# receives a digest and never touches artifact bytes, so no image library
+# belongs inside the measured boundary. Its musl prebuilt was also the single
+# largest source of non-determinism in the pre-2026-06-27 pipeline (see
+# reproducible-build/PINS.md). Do not reintroduce it.
+RUN npm ci --ignore-scripts
+RUN npx tsc
+
+# Pre-compile the NSM ioctl helper (so it doesn't need gcc at runtime).
+# Deterministic compile: -fno-ident drops the GCC version .comment, --build-id=none
+# drops the build-id note, -ffile-prefix-map strips the source path. With a pinned
+# gcc this yields byte-identical output across machines.
+RUN mkdir -p /tmp/nsm && \
+    node -e " \
+      const src = require('fs').readFileSync('/build/packages/adapter-nitro/src/nitro-host.ts','utf8'); \
+      const match = src.match(/const NSM_IOCTL_C_SOURCE = \x60([\\s\\S]*?)\x60/); \
+      if (!match) { console.error('Could not extract C source'); process.exit(1); } \
+      require('fs').writeFileSync('/tmp/nsm/nsm_ioctl.c', match[1].replace(/\\\\n/g,'\\n').replace(/\\\\\\\\/g,'\\\\')); \
+    " && \
+    gcc -O2 -static -fno-ident -ffile-prefix-map=/tmp/nsm=. -Wl,--build-id=none \
+        -o /usr/local/bin/nsm_ioctl /tmp/nsm/nsm_ioctl.c && \
+    rm -rf /tmp/nsm /tmp/extract-c.ts
+
+# ---------------------------------------------------------------------------
+# Production stage — minimal image for the enclave
+# ---------------------------------------------------------------------------
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
+
+WORKDIR /app
+
+# Copy pre-compiled nsm_ioctl binary
+COPY --from=builder /usr/local/bin/nsm_ioctl /usr/local/bin/nsm_ioctl
+
+# Copy built artifacts
+COPY --from=builder /build/dist/ ./node_modules/bitgraph/dist/
+COPY --from=builder /build/package.json ./node_modules/bitgraph/package.json
+COPY --from=builder /build/packages/verify/dist/ ./node_modules/@mikeargento/bitgraph-verify/dist/
+COPY --from=builder /build/packages/verify/package.json ./node_modules/@mikeargento/bitgraph-verify/package.json
+COPY --from=builder /build/packages/adapter-nitro/dist/ ./node_modules/@bitgraph/adapter-nitro/dist/
+COPY --from=builder /build/packages/adapter-nitro/package.json ./node_modules/@bitgraph/adapter-nitro/package.json
+COPY --from=builder /build/server/commit-service/dist/ ./dist/
+COPY --from=builder /build/server/commit-service/package.json ./package.json
+
+# Copy node_modules (runtime deps only)
+COPY --from=builder /build/node_modules/@noble/ ./node_modules/@noble/
+COPY --from=builder /build/packages/adapter-nitro/node_modules/cbor2/ ./node_modules/cbor2/
+
+# No image-processing runtime deps: sharp, @img/*, detect-libc and semver were
+# all here purely for sharp and left with it on 2026-07-29.
+
+# socat bridges vsock:5000 → the Unix domain socket the enclave app listens on.
+# Pinned version (Alpine 3.23.4). See PINS.md.
+# Remove the timestamped apk log so the measured image is byte-identical across builds.
+RUN apk add --no-cache socat=1.8.1.3-r0 && rm -f /var/log/apk.log
+
+# The enclave app listens on /app/enclave.sock.
+# socat bridges vsock port 5000 to that socket.
+CMD cd /app && socat VSOCK-LISTEN:5000,fork UNIX-CONNECT:/app/enclave.sock & \
+    cd /app && node --experimental-vm-modules /app/dist/enclave/app.js
