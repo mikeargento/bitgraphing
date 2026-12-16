@@ -1,6 +1,6 @@
 # BitGraph
 
-**Hardware-backed receipts for digital records.** Let anyone verify your records without trusting the system that stores them.
+**Hardware-backed provenance receipts for digital records.** Let anyone verify your records without trusting the system that stores them.
 
 [![npm @mikeargento/bitgraph-verify](https://img.shields.io/npm/v/@mikeargento/bitgraph-verify?label=%40mikeargento%2Fbitgraph-verify&color=cb3837)](https://www.npmjs.com/package/@mikeargento/bitgraph-verify)
 [![npm @mikeargento/bitgraph-audit](https://img.shields.io/npm/v/@mikeargento/bitgraph-audit?label=%40mikeargento%2Fbitgraph-audit&color=cb3837)](https://www.npmjs.com/package/@mikeargento/bitgraph-audit)
