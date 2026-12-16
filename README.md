@@ -45,7 +45,7 @@ transparency logs and blockchains: [bitgraph.ing/how](https://bitgraph.ing/how).
 
 ## Check a real receipt
 
-Verify a production receipt offline, pinned to the published v15 measurement. It is BitGraph `a1KRzUOAFyc6`, the
+Verify a production receipt offline, pinned to the published v15 measurement. It is BitGraph `Aey5Ri7Z_tUs`, the
 ChatGPT picture in the [Copies](https://bitgraph.ing/examples#copies) demo:
 
 ```bash
@@ -58,7 +58,7 @@ npx @mikeargento/bitgraph-sdk verify chatgpt.png --proof chatgpt.png.bitgraph.js
 TRUE
 
   These exact bytes were bound by BitGraph's published enclave image v15, as the AWS Nitro hardware
-  attests, at 2026-12-14T21:33:42.856Z. This says where and when the bytes were bound, not when or how
+  attests, at 2026-12-16T18:12:10.581Z. This says where and when the bytes were bound, not when or how
   they were made.
 ```
 
