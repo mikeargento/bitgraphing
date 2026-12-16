@@ -1,78 +1,70 @@
-```text
-#######\  ##\   ##\      ######\                               ##\
-##  __##\ \__|  ## |    ##  __##\                              ## |
-## |  ## |##\ ######\   ## /  \__| ######\  ######\   ######\  #######\
-#######\ |## |\_##  _|  ## |####\ ##  __##\ \____##\ ##  __##\ ##  __##\
-##  __##\ ## |  ## |    ## |\_## |## |  \__|####### |## /  ## |## |  ## |
-## |  ## |## |  ## |##\ ## |  ## |## |     ##  __## |## |  ## |## |  ## |
-#######  |## |  \####  |\######  |## |     \####### |#######  |## |  ## |
-\_______/ \__|   \____/  \______/ \__|      \_______|##  ____/ \__|  \__|
-                                                     ## |
-                                                     ## |
-                                                     \__|
-```
+# BitGraph
+
+**Hardware-backed receipts for digital records.** Let anyone verify your records without trusting the system that stores them.
 
 [![npm @mikeargento/bitgraph-verify](https://img.shields.io/npm/v/@mikeargento/bitgraph-verify?label=%40mikeargento%2Fbitgraph-verify&color=cb3837)](https://www.npmjs.com/package/@mikeargento/bitgraph-verify)
 [![npm @mikeargento/bitgraph-audit](https://img.shields.io/npm/v/@mikeargento/bitgraph-audit?label=%40mikeargento%2Fbitgraph-audit&color=cb3837)](https://www.npmjs.com/package/@mikeargento/bitgraph-audit)
 [![Website](https://img.shields.io/badge/bitgraph.ing-live-0065A4)](https://bitgraph.ing)
 
-The utility of non-fungible tokens (NFTs) without ownership or speculation.
+Send the SHA-256 fingerprint of a file. The file never leaves your systems. You get back a small, portable receipt,
+signed and attested by the hardware, that anyone can verify without contacting BitGraph or any other server.
 
-## Trusted Origin Token (TOT)
+Inside an AWS Nitro Enclave running published, measured code, BitGraph generates a Trusted Origin Token (TOT), a
+one-time random number nobody can predict, and binds your fingerprint to the very next position in a numbered
+sequence. Both happen in a single atomic operation.
 
-A Trusted Origin Token is a random number that cannot be predicted, made on demand in secure hardware and
-consumed exactly once by one thing: a file, record, AI answer, image, instruction, anything digital. Anyone can check
-its receipt offline, now or years from now. No blockchain, wallet or ledger is required. Anything that verifiably
-depends on a TOT could not have existed before it.
+This repository holds the source those receipts are checked against: every published enclave image, the receipt
+formats with test vectors, and the steps to rebuild an image and get the same measurement.
 
-## What a BitGraph establishes
+## What a receipt establishes
 
 1. **Position.** These exact bytes were bound at count N+1 of one enclave's sequence, immediately after a fresh TOT
-   at count N. Nothing was counted between them, no count is given out twice, and each receipt carries the hash of the one
-   before it, so gaps show.
+   at count N. Nothing was counted between them, and no count is given out twice. Each receipt carries the hash of the
+   one before it, so checking a run of receipts shows any gap.
 2. **The program.** The binding was done by a specific enclave build whose measurement (PCR0) is published, with its
    build steps pinned, as AWS Nitro hardware attests in a document signed for that exact receipt.
 3. **Time, as evidence.** The attestation carries a time signed by AWS, the same root the receipt already rests on. The
    claim is the position; the time comes with it.
 
+Every record is signed twice, with Ed25519 and with ML-DSA-87 (FIPS 204). The TOT is drawn from the hardware after the
+fingerprint arrives, with no input from the request, so no position can be reserved ahead of time and filled in later.
+
 The enclave restarts once a day, at 23:59 UTC. Each run is an epoch with a new key made inside the enclave and a count
-that starts from zero. An epoch normally ends with a closing BitGraph in its own sequence, which marks its final count. Epochs
-are not chained to each other: each stands on its own key and attestation, and order across epochs comes from the
-attested time or from one record citing another.
+that starts from zero. Within an epoch, positions give the order of records; across epochs, the attested time does.
+Epochs are not chained to each other: each stands on its own key and attestation.
 
-A BitGraph does not establish when content was created, who made it, or that it is true. It binds bytes. An old file
-can be bound today. The trust root is the measured enclave and its AWS attestation, and nothing else is needed to
-verify a receipt. Anyone who wants an outside anchor, such as an RFC 3161 timestamp or a transparency log, can add one
-to a receipt afterward; that is not part of BitGraph.
+A receipt does not establish when content was created, who made it, or that it is true. It binds bytes; an old file
+can be bound today. A single receipt also cannot show that nothing else was recorded. The trust root is the measured
+enclave and its AWS attestation, and nothing else is needed to verify a receipt.
 
-Many items are bound at once as an RFC 6962 Merkle tree in one action, and each proves its own inclusion. Two
-BitGraphs bracket everything bound between them, and content that contains the random number from a BitGraph's TOT was made after that
-BitGraph.
+Many items can be bound at once as an RFC 6962 Merkle tree in one action, each proving its own inclusion. Content that
+contains the random number from a BitGraph's TOT was made after that BitGraph.
 
-Full mechanism, threat model and comparisons with signatures, RFC 3161, transparency logs, blockchain anchoring and C2PA:
-[bitgraph.ing/how](https://bitgraph.ing/how).
+The protocol reference, with the mechanism, the threat model and comparisons with signatures, RFC 3161 timestamps,
+transparency logs and blockchains: [bitgraph.ing/how](https://bitgraph.ing/how).
 
 ## Check a real receipt
 
-Verify a real v13 production receipt offline, pinned to the published measurement. It is BitGraph #304, the ChatGPT picture in
-the [Copies](https://bitgraph.ing/examples/copies) demo:
+Verify a production receipt offline, pinned to the published v15 measurement. It is BitGraph `a1KRzUOAFyc6`, the
+ChatGPT picture in the [Copies](https://bitgraph.ing/examples#copies) demo:
 
 ```bash
 curl -O https://bitgraph.ing/evaluate/chatgpt.png -O https://bitgraph.ing/evaluate/chatgpt.png.bitgraph.json
 npx @mikeargento/bitgraph-sdk verify chatgpt.png --proof chatgpt.png.bitgraph.json \
-  --pcr0 adaad0bef62292d35197ae8db19e40685229f1a1e6070a7c77a148c4ada88ee66a1ca50819eebc2017c6716a49f2692f
+  --pcr0 b36972d137b4bc5279a2e1f0c6da95afb4256e6e752fc08cc73425dddd205b75abf13607ca8f63d4f34067c6539775b7
 ```
 
 ```
 TRUE
 
-  These exact bytes were bound by BitGraph's published enclave image v13, as the AWS Nitro hardware attests, at 2026-11-02T06:24:05.154Z. This says where and when the bytes were bound, not when or how they were made.
+  These exact bytes were bound by BitGraph's published enclave image v15, as the AWS Nitro hardware
+  attests, at 2026-12-14T21:33:42.856Z. This says where and when the bytes were bound, not when or how
+  they were made.
 ```
 
-Then edit any field of the receipt, or one byte of the file, and verify again: each change fails, for its own reason, with
-exit code 2.
-
-The whole guide, with every tamper case and its expected result: [Evaluate](https://bitgraph.ing/integrate/evaluate).
+Then edit any field of the receipt, or one byte of the file, and verify again: each change fails, for its own reason,
+with exit code 2. The whole guide, with every tamper case and its expected result:
+[Evaluate](https://bitgraph.ing/integrate/evaluate).
 
 ## The source receipts are checked against
 
@@ -115,7 +107,7 @@ The workflow in `.github/workflows/rebuild-enclave.yml` runs the same steps on G
 
 ## Check a receipt itself
 
-The checker is on npm as [`@mikeargento/bitgraph-verify`](https://www.npmjs.com/package/@mikeargento/bitgraph-verify), with its source inside the package; so is the auditor for a whole bundle of receipts, [`@mikeargento/bitgraph-audit`](https://www.npmjs.com/package/@mikeargento/bitgraph-audit). It checks a receipt offline: the signatures, the AWS attestation, and that the PCR0 is one of the published ones above. Every receipt can also be checked on its page at [bitgraph.ing](https://bitgraph.ing).
+The checker is on npm as [`@mikeargento/bitgraph-verify`](https://www.npmjs.com/package/@mikeargento/bitgraph-verify), with its source inside the package; so is the auditor for a whole bundle of receipts, [`@mikeargento/bitgraph-audit`](https://www.npmjs.com/package/@mikeargento/bitgraph-audit). It checks a receipt offline: the signatures, the AWS attestation, and that the PCR0 is one of the published ones above. Every receipt can also be checked on its page at [bitgraph.ing/records](https://bitgraph.ing/records).
 
 ## The rest of BitGraph
 
