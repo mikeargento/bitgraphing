@@ -1,6 +1,10 @@
 # BitGraph
 
-**Hardware-backed provenance receipts for digital records.** Let anyone verify your records without trusting the system that stores them.
+**Digital records for the artificial era.** BitGraph gives every file a one-of-one receipt. No ledger or blockchain
+required.
+
+Hardware-backed provenance receipts for digital records. Let anyone verify your records without trusting the system that
+stores them.
 
 [![npm @mikeargento/bitgraph-verify](https://img.shields.io/npm/v/@mikeargento/bitgraph-verify?label=%40mikeargento%2Fbitgraph-verify&color=cb3837)](https://www.npmjs.com/package/@mikeargento/bitgraph-verify)
 [![npm @mikeargento/bitgraph-audit](https://img.shields.io/npm/v/@mikeargento/bitgraph-audit?label=%40mikeargento%2Fbitgraph-audit&color=cb3837)](https://www.npmjs.com/package/@mikeargento/bitgraph-audit)
@@ -12,6 +16,10 @@ signed and attested by the hardware, that anyone can verify without contacting B
 Inside an AWS Nitro Enclave running published, measured code, BitGraph generates a Trusted Origin Token (TOT), a
 one-time random number nobody can predict, and binds your fingerprint to the very next position in a numbered
 sequence. Both happen in a single atomic operation.
+
+The receipt carries its own evidence: the file's fingerprint, its position, the token, two signatures and AWS's
+attestation of the exact code that made it. Change one byte of the file and the receipt no longer matches. Checking
+it needs no network, no account and nothing of BitGraph's still running.
 
 This repository holds the source those receipts are checked against: every published enclave image, the receipt
 formats with test vectors, and the steps to rebuild an image and get the same measurement.
