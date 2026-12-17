@@ -1,7 +1,8 @@
 # BitGraph
 
-**Digital records for the artificial era.** BitGraph gives every file a one-of-one receipt. No ledger or blockchain
-required.
+**Digital records for the artificial era.**
+
+BitGraph gives every file a one-of-one receipt. No ledger or blockchain required.
 
 Hardware-backed provenance receipts for digital records. Let anyone verify your records without trusting the system that
 stores them.
