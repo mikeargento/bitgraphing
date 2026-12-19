@@ -1,0 +1,5 @@
+{
+  "name": "bitgraph-enclave",
+  "private": true,
+  "type": "module"
+}

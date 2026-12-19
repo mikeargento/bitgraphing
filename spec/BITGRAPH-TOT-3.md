@@ -90,7 +90,7 @@ TOT hash, B64: `eT/71KQc1YsQ0SCGNtR4j2tRKRJBH/SlhtjBEqlRzRs=`, which is the rece
 
 ### Inputs
 
-Input 3, the accepted measurements, for this format by default: one value, the v15 image, the first that signs with ML-DSA-87: `b36972d137b4bc5279a2e1f0c6da95afb4256e6e752fc08cc73425dddd205b75abf13607ca8f63d4f34067c6539775b7`. Its source is the repository's `enclave-v15` branch; `server/commit-service/reproducible-build/` pins every build input and gives the steps to rebuild it and compare PCR0. A checker that accepts several formats accepts each format's measurements.
+Input 3, the accepted measurements, for this format by default: two values. The v15 image, the first that signs with ML-DSA-87: `b36972d137b4bc5279a2e1f0c6da95afb4256e6e752fc08cc73425dddd205b75abf13607ca8f63d4f34067c6539775b7`, from the repository's `enclave-v15` branch. The v16 image, which makes the same receipts: `fe0e03e61b5967e8ff4a4dd69a48cb81287463b14fcbca8af89bc50d1418c88b8a006be4c50504b57a1370b397084aec`, from the `enclave-v16` branch. For each, `server/commit-service/reproducible-build/` pins every build input and gives the steps to rebuild it and compare PCR0. A checker that accepts several formats accepts each format's measurements.
 
 ### Checks
 

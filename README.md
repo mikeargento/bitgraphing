@@ -83,7 +83,8 @@ This repository holds that source, and nothing else from BitGraph:
 
 | Folder | What it is |
 |---|---|
-| `enclave/v15/` | The enclave image live since 2026-12-13: every record signed by Ed25519 and ML-DSA-87. PCR0 `b36972d1…75b7`. |
+| `enclave/v16/` | The enclave image live since 2026-12-19. It makes the same receipts as v15, and the image holds only what runs. PCR0 `fe0e03e6…4aec`. |
+| `enclave/v15/` | The image from 2026-12-13 to 2026-12-19: every record signed by Ed25519 and ML-DSA-87. PCR0 `b36972d1…75b7`. |
 | `enclave/v14/` | The image from 2026-12-04 to 2026-12-13. PCR0 `10273c68…c52f`. |
 | `enclave/v13/` | The image from 2026-10-19 to 2026-12-04. PCR0 `adaad0be…692f`. |
 | `spec/` | The receipt formats (`BITGRAPH-TOT-1.md`, `BITGRAPH-TOT-2.md`, `BITGRAPH-TOT-3.md`, `SPEC-v2.md`, `SPEC.md`, `CARRIER-4.md`), with test vectors. |
@@ -99,8 +100,8 @@ Each `enclave/vN/` folder has the version's source archive, `bitgraph-enclave-vN
 3. Rebuild it on a linux/amd64 machine with Docker and git. The build must run as user 1000 with umask 0002: the build context's owner and file modes reach the image, and other settings build a different PCR0.
 
    ```bash
-   mkdir build && tar -xzf enclave/v15/bitgraph-enclave-v15.tar.gz -C build
-   cd build/bitgraph-enclave-v15
+   mkdir build && tar -xzf enclave/v16/bitgraph-enclave-v16.tar.gz -C build
+   cd build/bitgraph-enclave-v16
    git init -q && git add -A && git -c user.name=rebuild -c user.email=rebuild@localhost commit -qm source
    umask 0002
    bash server/commit-service/reproducible-build/build-eif.sh HEAD ../out
@@ -110,7 +111,7 @@ Each `enclave/vN/` folder has the version's source archive, `bitgraph-enclave-vN
    Run it as a user whose id is 1000. `server/commit-service/reproducible-build/PINS.md` lists every pinned input; the script checks AWS's kernel and init blobs against their pinned hashes.
 4. Compare the printed PCR0 with the receipt's. If they are equal, the receipt was made by this code.
 
-The workflow in `.github/workflows/rebuild-enclave.yml` runs the same steps on GitHub's Linux machines: in a fork, open Actions, choose "Rebuild an enclave image from its archive", pick a version, and run it. v14 was rebuilt this way from its archive on 2026-12-08 and matched. v15 was rebuilt from its archive on the production host on 2026-12-13 and matched.
+The workflow in `.github/workflows/rebuild-enclave.yml` runs the same steps on GitHub's Linux machines: in a fork, open Actions, choose "Rebuild an enclave image from its archive", pick a version, and run it. v14 was rebuilt this way from its archive on 2026-12-08 and matched. v15 was rebuilt from its archive on the production host on 2026-12-13 and matched, and v16 on 2026-12-19.
 
 **v13 does not rebuild from Alpine's live package servers any more.** Its Dockerfile pins `musl` and `musl-dev` at `1.2.5-r23`, and Alpine now serves only `1.2.5-r24`, so the build stops at the package install. The source here is exactly the source of that image; rebuilding it needs those r23 packages from a snapshot of Alpine's repositories. v14 pins `1.2.5-r24`.
 

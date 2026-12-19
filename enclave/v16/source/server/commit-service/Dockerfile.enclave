@@ -1,0 +1,85 @@
+# Copyright (c) Argento Computing Inc. All rights reserved. See LICENSE.
+#
+# The BitGraph enclave image.
+#
+# The image holds only what runs: the enclave program (src/enclave/app.ts), its link to the Nitro Security Module
+# (packages/adapter-nitro), the one function that fixes the bytes it signs (packages/verify/src/canonical.ts), the
+# signing libraries, CBOR, the nsm_ioctl helper and socat. AWS Nitro measures this image when the enclave starts; the
+# measurement (PCR0) is signed into every receipt.
+#
+# Every input is pinned, so anyone who builds from the same source gets the same PCR0. Build it with
+# reproducible-build/build-eif.sh, which fixes layer timestamps and runs a pinned nitro-cli. A plain `docker build`
+# works for development but does not reproduce the PCR0. See reproducible-build/PINS.md and README.md.
+
+# ---------------------------------------------------------------------------
+# Build stage. Nothing here is in the image unless the second stage copies it.
+# ---------------------------------------------------------------------------
+# Node.js 24.24.0 on Alpine 3.25, pinned by digest. Both stages use the same image.
+FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
+
+# gcc builds the nsm_ioctl helper. apk writes a timestamped log; it is removed in the same layer.
+RUN apk add --no-cache \
+      gcc=15.2.0-r9 \
+      musl=1.2.6-r7 \
+      musl-dev=1.2.6-r7 \
+    && rm -f /var/log/apk.log
+
+WORKDIR /build
+
+# The repository root's lockfile installs the signing libraries and links packages/verify.
+COPY package.json package-lock.json ./
+COPY packages/verify/ ./packages/verify/
+COPY packages/adapter-nitro/ ./packages/adapter-nitro/
+# The service's package.json names packages/stub, so npm ci needs it present. It is never built or copied on.
+COPY packages/stub/ ./packages/stub/
+COPY server/commit-service/package.json server/commit-service/package-lock.json server/commit-service/tsconfig.json server/commit-service/tsconfig.enclave.json ./server/commit-service/
+COPY server/commit-service/src/enclave/app.ts ./server/commit-service/src/enclave/app.ts
+
+# npm ci installs exactly the lockfile, checked against its hashes. --ignore-scripts runs no package's own code.
+RUN npm ci --ignore-scripts
+RUN npx tsc -p packages/verify
+
+WORKDIR /build/packages/adapter-nitro
+RUN npm ci --ignore-scripts
+RUN npx tsc
+
+WORKDIR /build/server/commit-service
+RUN npm ci --ignore-scripts
+RUN npx tsc -p tsconfig.enclave.json
+
+# nsm_ioctl, compiled so that the same gcc gives the same bytes on any machine: -fno-ident drops the compiler's
+# version note, --build-id=none drops the build id, and -ffile-prefix-map drops the source path.
+RUN mkdir -p /tmp/nsm \
+    && cp /build/packages/adapter-nitro/src/nsm_ioctl.c /tmp/nsm/nsm_ioctl.c \
+    && gcc -O2 -static -fno-ident -ffile-prefix-map=/tmp/nsm=. -Wl,--build-id=none \
+        -o /usr/local/bin/nsm_ioctl /tmp/nsm/nsm_ioctl.c \
+    && rm -rf /tmp/nsm
+
+# ---------------------------------------------------------------------------
+# The image.
+# ---------------------------------------------------------------------------
+FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+
+WORKDIR /app
+
+COPY --from=builder /usr/local/bin/nsm_ioctl /usr/local/bin/nsm_ioctl
+
+# The program.
+COPY server/commit-service/src/enclave/package.json ./package.json
+COPY --from=builder /build/server/commit-service/dist/enclave/app.js ./dist/enclave/app.js
+
+# Its link to the NSM, and the function that fixes the bytes it signs.
+COPY --from=builder /build/packages/adapter-nitro/package.json ./node_modules/@bitgraph/adapter-nitro/package.json
+COPY --from=builder /build/packages/adapter-nitro/dist/index.js /build/packages/adapter-nitro/dist/nitro-host.js ./node_modules/@bitgraph/adapter-nitro/dist/
+COPY --from=builder /build/packages/verify/package.json ./node_modules/@mikeargento/bitgraph-verify/package.json
+COPY --from=builder /build/packages/verify/dist/canonical.js ./node_modules/@mikeargento/bitgraph-verify/dist/canonical.js
+
+# Libraries: Ed25519, ML-DSA-87 and SHA-256 (noble), and CBOR for the NSM's messages.
+COPY --from=builder /build/node_modules/@noble/ ./node_modules/@noble/
+COPY --from=builder /build/packages/adapter-nitro/node_modules/cbor2/ ./node_modules/cbor2/
+
+# socat joins the enclave's vsock port 5000 to the Unix socket the program listens on.
+RUN apk add --no-cache socat=1.8.1.3-r1 && rm -f /var/log/apk.log
+
+CMD cd /app && socat VSOCK-LISTEN:5000,fork UNIX-CONNECT:/app/enclave.sock & \
+    cd /app && node --experimental-vm-modules /app/dist/enclave/app.js
