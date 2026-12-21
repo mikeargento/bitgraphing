@@ -1,6 +1,6 @@
 # BitGraph
 
-**Digital records for the artificial era.**
+**Trusted origin for the artificial era.**
 
 BitGraph gives every file a one-of-one receipt. No ledger or blockchain required.
 
