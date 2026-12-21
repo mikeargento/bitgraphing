@@ -119,6 +119,8 @@ The workflow in `.github/workflows/rebuild-enclave.yml` runs the same steps on G
 
 The checker is on npm as [`@mikeargento/bitgraph-verify`](https://www.npmjs.com/package/@mikeargento/bitgraph-verify), with its source inside the package; so is the auditor for a whole bundle of receipts, [`@mikeargento/bitgraph-audit`](https://www.npmjs.com/package/@mikeargento/bitgraph-audit). It checks a receipt offline: the signatures, the AWS attestation, and that the PCR0 is one of the published ones above. Every receipt can also be checked on its page at [bitgraph.ing/records](https://bitgraph.ing/records).
 
+To check one in a browser with no network, keep [`checker/bitgraph-check.html`](checker/bitgraph-check.html): one file that runs the same checks, with its source, SHA-256 and rebuild steps in [`checker/`](checker/).
+
 ## The rest of BitGraph
 
 The website and the other tools are not in this repository. Each new enclave version is added here, with its archive and PCR0, before or when it goes live.

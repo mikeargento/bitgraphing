@@ -1,0 +1,16 @@
+{
+  "name": "bitgraph-checker-source",
+  "private": true,
+  "description": "Rebuilds bitgraph-check.html, the offline BitGraph checker.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "build": "node checker/build.mjs" },
+  "devDependencies": {
+    "@noble/curves": "2.4.0",
+    "@noble/ed25519": "2.3.0",
+    "@noble/hashes": "1.8.0",
+    "@noble/post-quantum": "0.8.0",
+    "buffer": "6.0.3",
+    "esbuild": "0.27.0"
+  }
+}
