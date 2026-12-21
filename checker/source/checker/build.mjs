@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const out = await build({
   entryPoints: [join(here, "src/main.ts")],
   bundle: true, write: false, format: "iife", platform: "browser", target: "es2020", minify: true, legalComments: "none",

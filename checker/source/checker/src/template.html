@@ -44,10 +44,14 @@
   .claim { font-weight: 500; } .rests { color: var(--soft); }
   .detail { display: block; color: var(--soft); overflow-wrap: anywhere; }
   pre.raw { margin: 0; max-height: 420px; overflow: auto; background: #f6f7fa; border-radius: 8px; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  footer { margin-top: 32px; padding: 0 22px; font-size: .82rem; color: var(--soft); }
-  footer dl { font-size: inherit; margin-bottom: 14px; }
-  footer p { margin: 0; }
+  footer { margin-top: 32px; padding: 0 22px; font-size: .75rem; line-height: 1.45; color: var(--soft); }
+  footer dl { display: block; font-size: inherit; margin-bottom: 12px; }
+  footer dt { margin: 0; font-weight: 600; color: var(--ink); }
+  footer dd.mono { margin: 0 0 8px; font-size: 10.5px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
   code { overflow-wrap: anywhere; }
+  /* Before a check: the title, the box and the pinned values in the middle of the window. */
+  main:has(#result[hidden]) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; }
+  main:has(#result[hidden]) :is(h1, footer) { text-align: center; }
   @media (max-width: 560px) { dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: 10px; } dd:last-child { margin-bottom: 0; } }
 </style>
 </head>

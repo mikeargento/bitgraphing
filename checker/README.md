@@ -5,7 +5,7 @@ file and its receipt, a BitGraphed file on its own, or a receipt on its own. Its
 network request. It runs the same checks as a receipt page on bitgraph.ing, with `@mikeargento/bitgraph-verify`, and
 accepts one enclave image, v16.
 
-SHA-256 `c251a8e7bb3ab9c53d0f1f03766b97aebc45b1593370fdde96a859062d2bbe5b`, listed in `SHA256SUMS`. The same file is
+SHA-256 `d43e4d94e4571081e2d1547c7550b32269d2c268338513c106c779fcbd2fd18d`, listed in `SHA256SUMS`. The same file is
 served at https://bitgraph.ing/bitgraph-check.html. Its BitGraph is `bitgraph-check.html.bitgraph.json`, which the
 checker itself can check.
 
