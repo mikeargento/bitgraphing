@@ -54,7 +54,7 @@ transparency logs and blockchains: [bitgraph.ing/how](https://bitgraph.ing/how).
 
 ## Check a real receipt
 
-Verify a production receipt offline, pinned to the published v16 measurement. It is BitGraph `-pKu54nZqT0P`, the
+Verify a production receipt offline, pinned to the published v16 measurement. It is BitGraph `+pKu54nZqT0P`, the
 ChatGPT picture in the [Copies](https://bitgraph.ing/examples#copies) demo:
 
 ```bash
