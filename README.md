@@ -1,56 +1,83 @@
 # BitGraph
 
-**Trusted origin for the artificial era.**
+**Hardware-backed provenance receipts for digital records.**
 
-BitGraph gives every file a one-of-one receipt. No ledger or blockchain required.
-
-Hardware-backed provenance receipts for digital records. Let anyone verify your records without trusting the system that
-stores them.
+Made within Trusted Execution Environments (TEEs).
 
 [![npm @mikeargento/bitgraph-verify](https://img.shields.io/npm/v/@mikeargento/bitgraph-verify?label=%40mikeargento%2Fbitgraph-verify&color=cb3837)](https://www.npmjs.com/package/@mikeargento/bitgraph-verify)
 [![npm @mikeargento/bitgraph-audit](https://img.shields.io/npm/v/@mikeargento/bitgraph-audit?label=%40mikeargento%2Fbitgraph-audit&color=cb3837)](https://www.npmjs.com/package/@mikeargento/bitgraph-audit)
 [![Website](https://img.shields.io/badge/bitgraph.ing-live-0065A4)](https://bitgraph.ing)
 
-Send the SHA-256 fingerprint of a file. The file never leaves your systems. You get back a small, portable receipt,
-signed and attested by the hardware, that anyone can verify without contacting BitGraph or any other server.
+Send a file's SHA-256 fingerprint; the file never leaves your systems. Inside an AWS Nitro Enclave running published
+code, BitGraph binds it to the next position in a numbered sequence, right behind a one-time Trusted Origin Token (TOT)
+nobody could predict, in a single atomic operation. You get back a small, portable receipt anyone can verify offline,
+without trusting BitGraph or the system that stores your records.
 
-Inside an AWS Nitro Enclave running published, measured code, BitGraph generates a Trusted Origin Token (TOT), a
-one-time random number nobody can predict, and binds your fingerprint to the very next position in a numbered
-sequence. Both happen in a single atomic operation.
-
-The receipt carries its own evidence: the file's fingerprint, its position, the token, two signatures and AWS's
-attestation of the exact code that made it. Change one byte of the file and the receipt no longer matches. Checking
-it needs no network, no account and nothing of BitGraph's still running.
+[Make a BitGraph](https://bitgraph.ing/demos) · [How it works](https://bitgraph.ing/how) · [Demos](https://bitgraph.ing/examples) · [Use cases](https://bitgraph.ing/use-cases) · [Developers](https://bitgraph.ing/integrate) · [Receipts](https://bitgraph.ing/records) · [Licensing](https://bitgraph.ing/licensing)
 
 This repository holds the source those receipts are checked against: every published enclave image, the receipt
-formats with test vectors, and the steps to rebuild an image and get the same measurement.
+formats with test vectors, an offline checker, and the steps to rebuild an image and get the same measurement.
 
-## What a receipt establishes
+## What makes BitGraph different?
 
-1. **Position.** These exact bytes were bound at count N+1 of one enclave's sequence, immediately after a fresh TOT
-   at count N. Nothing was counted between them, and no count is given out twice. Each receipt carries the hash of the
-   one before it, so checking a run of receipts shows any gap.
-2. **The program.** The binding was done by a specific enclave build whose measurement (PCR0) is published, with its
-   build steps pinned, as AWS Nitro hardware attests in a document signed for that exact receipt.
-3. **Time, as evidence.** The attestation carries a time signed by AWS, the same root the receipt already rests on. The
-   claim is the position; the time comes with it.
+- **Hardware-enforced recording.** Published code runs inside a secure enclave (TEE), with cryptographic attestation
+  that lets anyone verify which code was running.
+- **Single-use Trusted Origin Tokens.** Every recording receives a fresh, unpredictable token generated and consumed in
+  one atomic operation.
+- **Verifiable order.** Each recording occupies a distinct, numbered position within its recording sequence.
+- **Independently audited clock.** Every minute, the hardware's clock is checked against independent Roughtime time
+  servers, and each check is itself a BitGraph.
+- **Independent verification.** Anyone can verify a receipt offline, without contacting BitGraph or accessing the
+  original database.
+- **Private by design.** Only the digital fingerprint is submitted. Your records never leave your systems.
+- **Portable proof.** A small, self-contained receipt travels with your record across organizations, platforms and
+  storage systems.
+- **No blockchain required.** No distributed ledger, consensus network, cryptocurrency or wallet.
 
-Every record is signed twice, with Ed25519 and with ML-DSA-87 (FIPS 204). The TOT is drawn from the hardware after the
-fingerprint arrives, with no input from the request, so no position can be reserved ahead of time and filled in later.
+## How it works
 
-The enclave restarts once a day, at 23:59 UTC. Each run is an epoch with a new key made inside the enclave and a count
-that starts from zero. Within an epoch, positions give the order of records; across epochs, the attested time does.
-Epochs are not chained to each other: each stands on its own key and attestation.
+You send the SHA-256 of a file. Inside an AWS Nitro enclave, one atomic action binds it:
 
-A receipt does not establish when content was created, who made it, or that it is true. It binds bytes; an old file
-can be bound today. A single receipt also cannot show that nothing else was recorded. The trust root is the measured
-enclave and its AWS attestation, and nothing else is needed to verify a receipt.
+1. A SHA-256 digest arrives. The enclave accepts exactly 32 bytes.
+2. The enclave draws 32 random bytes from the Nitro Secure Module, with no input from the request, and signs them as a
+   Trusted Origin Token (TOT) at count N.
+3. It binds the digest at count N+1, together with the TOT's hash and the hash of the previous receipt, signed with
+   Ed25519 and ML-DSA-87 (FIPS 204).
+4. The hardware attests the signed record, the counter moves by exactly two, and the receipt is released. If any step
+   fails, nothing is released and the counter does not move.
 
-Many items can be bound at once as an RFC 6962 Merkle tree in one action, each proving its own inclusion. Content that
-contains the random number from a BitGraph's TOT was made after that BitGraph.
+The result is a receipt: one small JSON file, about 23 KB, kept next to the record. No position can be reserved ahead of
+time and filled in later, not by you and not by BitGraph.
+
+Each start of the enclave is a new epoch, with new keys made inside it and a count from zero; on bitgraph.ing an epoch
+runs for one UTC day. Within an epoch, positions give the order of records; across epochs, the time AWS signs into each
+receipt is the evidence of order.
+
+Many items can be bound at once as an RFC 6962 Merkle tree in one action, each proving its own inclusion. And anything
+built from a token's number, an AI answer, a test, a generated image, could not have been prepared before the token
+existed.
 
 The protocol reference, with the mechanism, the threat model and comparisons with signatures, RFC 3161 timestamps,
 transparency logs and blockchains: [bitgraph.ing/how](https://bitgraph.ing/how).
+
+## What a receipt establishes
+
+1. **Position.** These exact bytes were bound at count N+1 of one enclave's sequence, immediately after a fresh TOT at
+   count N. Nothing was counted between them. Each receipt carries the hash of the one before it, so checking a run of
+   receipts shows any gap.
+2. **Origin of the record.** The bind was performed by an enclave build whose measurement (PCR0) is published, as AWS
+   Nitro attests for that exact receipt.
+
+It also carries the time the hardware signed.
+
+It does not establish when the content was made, who made it, or whether it is true. An old file bound today gets a new
+position. A single receipt also cannot show that nothing else was recorded.
+
+You trust AWS Nitro's hardware and the published enclave image, not BitGraph's servers, storage or word: a receipt checks
+offline whether or not BitGraph is still running.
+
+The logic of the v16 bind is modeled line by line in Lean, and the model is formally verified:
+[the formal proof](https://bitgraph.ing/how/code#the-formal-proof).
 
 ## Check a real receipt
 
@@ -79,7 +106,7 @@ with exit code 2. The whole guide, with every tamper case and its expected resul
 
 Every BitGraph receipt carries an attestation signed by AWS Nitro hardware. Inside it is the PCR0 of the enclave image that made the receipt: a measurement of exactly what that enclave was running. The measurement means something because anyone can rebuild the image from its source and get the same PCR0.
 
-This repository holds that source, and nothing else from BitGraph:
+This repository holds:
 
 | Folder | What it is |
 |---|---|
@@ -87,7 +114,8 @@ This repository holds that source, and nothing else from BitGraph:
 | `enclave/v15/` | The image from 2026-12-13 to 2026-12-19: every record signed by Ed25519 and ML-DSA-87. PCR0 `b36972d1…75b7`. |
 | `enclave/v14/` | The image from 2026-12-04 to 2026-12-13. PCR0 `10273c68…c52f`. |
 | `enclave/v13/` | The image from 2026-10-19 to 2026-12-04. PCR0 `adaad0be…692f`. |
-| `spec/` | The receipt formats (`BITGRAPH-TOT-1.md`, `BITGRAPH-TOT-2.md`, `BITGRAPH-TOT-3.md`, `SPEC-v2.md`, `SPEC.md`, `CARRIER-4.md`), with test vectors. |
+| `spec/` | Today's receipt format (`BITGRAPH-TOT-3.md`) and the other specs (`BITGRAPH-TOT-1.md`, `BITGRAPH-TOT-2.md`, `SPEC-v2.md`, `SPEC.md`, `CARRIER-4.md`), with test vectors, and the clock audit's record (`BITGRAPH-HEARTBEAT-1.md`). |
+| `checker/` | The offline checker: one HTML file that checks a receipt in a browser with no network, with its source. |
 | `docs/` | The audit bundle format (`BUNDLE-FORMAT.md`) and how to audit a bundle (`HOW-TO-AUDIT.md`). |
 | `PCR0S` | Each version's published PCR0, in full. |
 
